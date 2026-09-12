@@ -1,0 +1,4 @@
+{
+  "folders": [{"path": ".", "name": "Haven — Hostel Intelligence"}],
+  "settings": {"files.exclude": {"**/data": true}, "editor.tabSize": 2}
+}

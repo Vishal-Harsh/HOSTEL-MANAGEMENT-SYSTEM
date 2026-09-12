@@ -1,0 +1,14 @@
+{
+  "name": "haven-hostel-intelligence",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local hostel intelligence agent with real tools, SQLite and policy retrieval",
+  "engines": { "node": ">=24.15" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check server.mjs && node --check public/app.js",
+    "verify:api": "node scripts/verify-api.mjs"
+  }
+}

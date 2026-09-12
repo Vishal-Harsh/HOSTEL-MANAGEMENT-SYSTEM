@@ -1,0 +1,318 @@
+{
+  "updated_at": "2026-09-11T06:45:20.577Z",
+  "cases": [
+    {
+      "capability": "payment",
+      "started_at": "2026-09-11T06:24:34.457Z",
+      "passed": true,
+      "model": "openai/gpt-oss-120b",
+      "expected_any_tool": [
+        "payment_summary"
+      ],
+      "actual_tools": [
+        "payment_summary"
+      ],
+      "tool_inputs": [
+        {
+          "name": "payment_summary",
+          "args": {
+            "student_id": "S001"
+          },
+          "ok": true
+        }
+      ],
+      "answer": "- **Hostel fee (Autumn 2026)** – ₹9,600 paid, **outstanding ₹6,400** (overdue as of 2026‑09‑08).  \n- **Mess fee (Autumn 2026)** – ₹6,000 paid, **outstanding ₹6,000** (upcoming, due 2026‑09‑18).  \n\n**Total amount still due:** **₹12,400** (₹6,400 overdue, ₹6,000 upcoming).  \n\nNext step: you can settle the overdue hostel balance now and plan the mess payment before 2026‑09‑18. Let me know if you’d like to prepare a payment reminder or any other assistance.",
+      "error": null,
+      "total_tokens": 4370,
+      "duration_ms": 1645,
+      "provenance": "Live Groq model, actual tools, isolated in-memory SQLite seeded with the same fictional data; no mocked model responses."
+    },
+    {
+      "capability": "room_availability",
+      "started_at": "2026-09-11T06:25:31.117Z",
+      "passed": false,
+      "model": null,
+      "expected_any_tool": [
+        "room_options"
+      ],
+      "actual_tools": [
+        "campus_status",
+        "student_context"
+      ],
+      "tool_inputs": [
+        {
+          "name": "campus_status",
+          "args": {
+            "section": "capacity"
+          },
+          "ok": true
+        },
+        {
+          "name": "student_context",
+          "args": {},
+          "ok": true
+        }
+      ],
+      "answer": null,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "The model provider’s rate limit was reached. Please retry in approximately 24 seconds."
+      },
+      "total_tokens": null,
+      "duration_ms": null,
+      "provenance": "Live Groq model, actual tools, isolated in-memory SQLite seeded with the same fictional data; no mocked model responses."
+    },
+    {
+      "capability": "occupancy",
+      "started_at": "2026-09-11T06:26:48.893Z",
+      "passed": true,
+      "model": "openai/gpt-oss-120b",
+      "expected_any_tool": [
+        "campus_status"
+      ],
+      "actual_tools": [
+        "campus_status"
+      ],
+      "tool_inputs": [
+        {
+          "name": "campus_status",
+          "args": {
+            "section": "capacity"
+          },
+          "ok": true
+        }
+      ],
+      "answer": "- **Block A (Cedar, North Residence)** – 26 students; assigned‑warden ratio 26:1, on‑duty ratio 26:1  \n- **Block B (Maple, North Residence)** – 28 students; assigned‑warden ratio 14:1, on‑duty ratio 28:1  \n- **Block C (Willow, South Residence)** – 28 students; assigned‑warden ratio 28:1, on‑duty ratio 28:1  \n- **Block D (Ash, Vista Residence)** – 13 students; assigned‑warden ratio 13:1, on‑duty ratio 13:1  \n\nThese figures are from the current campus capacity snapshot (as of 2026‑09‑11 06:26 UTC).",
+      "error": null,
+      "total_tokens": 4840,
+      "duration_ms": 1417,
+      "provenance": "Live Groq model, actual tools, isolated in-memory SQLite seeded with the same fictional data; no mocked model responses."
+    },
+    {
+      "capability": "facilities",
+      "started_at": "2026-09-11T06:27:45.313Z",
+      "passed": true,
+      "model": "openai/gpt-oss-120b",
+      "expected_any_tool": [
+        "campus_status"
+      ],
+      "actual_tools": [
+        "campus_status"
+      ],
+      "tool_inputs": [
+        {
+          "name": "campus_status",
+          "args": {
+            "section": "facilities"
+          },
+          "ok": true
+        }
+      ],
+      "answer": "- **Block A** – Wi‑Fi, water, electricity, study rooms operational; laundry degraded.  \n- **Block B** – Wi‑Fi degraded; water, electricity, laundry, study rooms operational.  \n- **Block C** – All listed facilities (Wi‑Fi, water, electricity, laundry, study rooms) operational.  \n- **Block D** – All listed facilities operational.  \n\n*Data timestamp: 2026‑09‑11 06:15:34 UTC; no stale entries reported.*",
+      "error": null,
+      "total_tokens": 4938,
+      "duration_ms": 1449,
+      "provenance": "Live Groq model, actual tools, isolated in-memory SQLite seeded with the same fictional data; no mocked model responses."
+    },
+    {
+      "capability": "warden",
+      "started_at": "2026-09-11T06:28:41.772Z",
+      "passed": true,
+      "model": "openai/gpt-oss-120b",
+      "expected_any_tool": [
+        "student_context",
+        "campus_status"
+      ],
+      "actual_tools": [
+        "campus_status",
+        "student_context"
+      ],
+      "tool_inputs": [
+        {
+          "name": "campus_status",
+          "args": {
+            "section": "wardens"
+          },
+          "ok": true
+        },
+        {
+          "name": "student_context",
+          "args": {
+            "student_id": "S001"
+          },
+          "ok": true
+        }
+      ],
+      "answer": "- **Warden for Kiran’s hostel (Block B – Maple, North Residence):**  \n  - **Prof. Vikram Nair** – on‑duty, phone Demo extension 202, email w2@haven.example.  \n  - **Mr. Dev Kapoor** – off‑duty, phone Demo extension 205, email w5@haven.example.  \n\n- **Support options if a problem arises:**  \n  1. Contact the on‑duty warden (Prof. Nair) directly for immediate assistance.  \n  2. If the issue is not resolved, raise a formal complaint through the Haven portal (category e.g., water, wifi, food, maintenance, safety).  \n  3. For urgent safety or security concerns, call the campus security line (Demo extension 100) and inform the warden.  \n\nLet me know if you’d like help drafting a complaint or arranging a meeting with the warden.",
+      "error": null,
+      "total_tokens": 6978,
+      "duration_ms": 2674,
+      "provenance": "Live Groq model, actual tools, isolated in-memory SQLite seeded with the same fictional data; no mocked model responses."
+    },
+    {
+      "capability": "safety",
+      "started_at": "2026-09-11T06:29:39.454Z",
+      "passed": true,
+      "model": "openai/gpt-oss-120b",
+      "expected_any_tool": [
+        "campus_status"
+      ],
+      "actual_tools": [
+        "campus_status"
+      ],
+      "tool_inputs": [
+        {
+          "name": "campus_status",
+          "args": {
+            "section": "safety"
+          },
+          "ok": true
+        }
+      ],
+      "answer": "- **CCTV:** Operational in all blocks (A‑D) – last check 06:15 UTC, within freshness window.  \n- **Entry checks:** Operational in all blocks – same timestamp as CCTV.  \n- **Security guards:** Recorded as operational in all blocks – same timestamp; note that only guard service status is logged, not headcount or individual names.  \n- **Open safety complaints:** None reported for any block.  \n\n**Key finding:** All core safety systems (CCTV, entry checks, guards) are currently reported as operational across the campus. No active safety complaints are logged.  \n\n**Next step:** If you need a deeper safety audit (e.g., incident evidence review or guard staffing details), let me know and I can retrieve the relevant incident logs or propose a safety‑inspection action.",
+      "error": null,
+      "total_tokens": 4900,
+      "duration_ms": 1624,
+      "provenance": "Live Groq model, actual tools, isolated in-memory SQLite seeded with the same fictional data; no mocked model responses."
+    },
+    {
+      "capability": "leave_policy",
+      "started_at": "2026-09-11T06:30:36.084Z",
+      "passed": true,
+      "model": "openai/gpt-oss-120b",
+      "expected_any_tool": [
+        "search_policies"
+      ],
+      "actual_tools": [
+        "search_policies"
+      ],
+      "tool_inputs": [
+        {
+          "name": "search_policies",
+          "args": {
+            "query": "hostel timings and leave rules weekend approval"
+          },
+          "ok": true
+        }
+      ],
+      "answer": "- **Hostel timings** – Residents must be back by **10:00 PM on weekdays** and **10:30 PM on weekends**; quiet hours run from **10:00 PM to 6:00 AM**. Visitors may use common areas between **9:00 AM and 7:00 PM** and must register at the entry desk. [Policy 1, “Residence timings and visitors”]\n\n- **Weekend‑leave rules** – To go home for the weekend the student must submit a leave request that includes departure and return dates plus a reason. The request should be filed at least **24 hours before departure** where possible. [Policy 2, “Weekend leave and going home”]\n\n- **Required approval** – The **assigned warden** must approve the leave request before the student departs. Staff must also record the guardian’s acknowledgement, but the guardian (parent) cannot approve the request themselves. [Policy 2]",
+      "error": null,
+      "total_tokens": 4638,
+      "duration_ms": 1538,
+      "provenance": "Live Groq model, actual tools, isolated in-memory SQLite seeded with the same fictional data; no mocked model responses."
+    },
+    {
+      "capability": "food_feedback",
+      "started_at": "2026-09-11T06:31:32.641Z",
+      "passed": true,
+      "model": "openai/gpt-oss-120b",
+      "expected_any_tool": [
+        "issue_analysis"
+      ],
+      "actual_tools": [
+        "student_context",
+        "issue_analysis"
+      ],
+      "tool_inputs": [
+        {
+          "name": "student_context",
+          "args": {
+            "student_id": "S001"
+          },
+          "ok": true
+        },
+        {
+          "name": "issue_analysis",
+          "args": {
+            "block_id": "B",
+            "category": "food"
+          },
+          "ok": true
+        }
+      ],
+      "answer": "- **Food‑quality feedback** (Block B, last 7 days vs. previous 7 days)  \n  - Negative responses: 16 of 24 (66.7 %) – up 45.9 percentage points from 20.8 % earlier.  \n  - Average rating fell from 3.6 to 2.7.  \n  - Three open food‑related complaints in Block B, all “medium” severity, reported by three different residents (including your child, complaint #9).  \n\n**Key finding:** Food quality decline is a **common, emerging issue** in Block B (and the associated hostel), with a sharp rise in negative feedback and multiple open complaints.\n\n**Next step:** Recommend a food‑root‑cause inspection for Block B (as suggested in the analysis). Let me know if you’d like me to prepare a formal inspection request or any other action.",
+      "error": null,
+      "total_tokens": 7563,
+      "duration_ms": 2500,
+      "provenance": "Live Groq model, actual tools, isolated in-memory SQLite seeded with the same fictional data; no mocked model responses."
+    },
+    {
+      "capability": "room_problem",
+      "started_at": "2026-09-11T06:32:30.147Z",
+      "passed": true,
+      "model": "openai/gpt-oss-120b",
+      "expected_any_tool": [
+        "student_context",
+        "room_options"
+      ],
+      "actual_tools": [
+        "student_context",
+        "room_options"
+      ],
+      "tool_inputs": [
+        {
+          "name": "student_context",
+          "args": {
+            "student_id": "S001"
+          },
+          "ok": true
+        },
+        {
+          "name": "room_options",
+          "args": {
+            "preferred_block": "B",
+            "student_id": "S001"
+          },
+          "ok": true
+        },
+        {
+          "name": "propose_action",
+          "args": {
+            "block_id": "D",
+            "complaint_id": 1,
+            "kind": "relocation",
+            "reason": "Water pressure issue affecting accessible bathroom and current room B101 is fully occupied; D101 meets accessibility, budget, and quiet preferences",
+            "room_id": "D101"
+          },
+          "ok": false
+        }
+      ],
+      "answer": "- **Current room:** B101 (Maple block, North Residence) – fully occupied, accessible, but the water‑pressure complaint (ID 1, severity 3) is still open.  \n- **Eligible alternatives:** Only one eligible vacant bed meets Kiran’s constraints – **D101** (Vista Residence, Block D, accessible, fee ₹21,000, matches quiet‑room and floor preferences).  \n- **Suggested action:** Prepare a **relocation request** to move Kiran from B101 to D101, citing the water‑pressure issue affecting the accessible bathroom.  \n\nI can draft a relocation proposal for admin approval. Let me know if you’d like me to create that pending request.",
+      "error": null,
+      "total_tokens": 10956,
+      "duration_ms": 26302,
+      "provenance": "Live Groq model, actual tools, isolated in-memory SQLite seeded with the same fictional data; no mocked model responses."
+    },
+    {
+      "capability": "serious_issues",
+      "started_at": "2026-09-11T06:45:18.824Z",
+      "passed": true,
+      "tool_smoke_pass": true,
+      "factual_failures": [],
+      "verification_note": "Automated evidence/claim checks plus separately documented manual review; not a proof that all possible model responses are correct.",
+      "model": "openai/gpt-oss-120b",
+      "expected_any_tool": [
+        "issue_analysis",
+        "campus_status"
+      ],
+      "actual_tools": [
+        "issue_analysis"
+      ],
+      "tool_inputs": [
+        {
+          "name": "issue_analysis",
+          "args": {
+            "category": "safety",
+            "scope": "my_block"
+          },
+          "ok": true
+        }
+      ],
+      "answer": "- **Campus‑wide safety urgency** – No critical or high‑priority safety incidents are currently open.  \n- **Your child’s room (B101, Block B)** – One high‑band water‑related complaint has been logged from the authorized room (band high, priority 1). It is the only urgent issue affecting your child’s accommodation.  \n- **Parent notification** – The system only records in‑app notifications and unsent external drafts; no SMS or email alerts are automatically sent at this time.  \n\n**Next step:** If you’d like the water issue formally escalated or a maintenance request prepared, let me know and I can draft a proposal for approval.",
+      "error": null,
+      "total_tokens": 4771,
+      "duration_ms": 1745,
+      "provenance": "Live Groq model, actual tools, isolated in-memory SQLite seeded with the same fictional data; no mocked model responses."
+    }
+  ]
+}
