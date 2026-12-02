@@ -72,10 +72,15 @@ export function capacity(db) {
 }
 export function campusStatus(db,ctx,{block_id,section='all'}={}) {
   if(block_id&&!db.prepare('SELECT id FROM blocks WHERE id=?').get(block_id)) throw new AppError('NOT_FOUND','Block not found.',404);
-  const cap=capacity(db),bs=block_id?cap.blocks.filter(b=>b.id===block_id):cap.blocks;
   const ownBlock=ctx.student_id?db.prepare('SELECT r.block_id FROM allocations a JOIN rooms r ON r.id=a.room_id WHERE a.student_id=? AND a.ended_at IS NULL').get(ctx.student_id)?.block_id:null;
+  if(ctx.role!=='admin') {
+    if(!ownBlock&&block_id) throw new AppError('NO_ALLOCATION','No current block is recorded for this student.');
+    if(block_id&&block_id!==ownBlock) throw new AppError('FORBIDDEN','You can only view details for your current block.',403);
+    block_id=ownBlock||'__no_current_block__';
+  }
+  const cap=capacity(db),bs=block_id?cap.blocks.filter(b=>b.id===block_id):cap.blocks;
   const result={as_of:now(),source:'Current SQLite records',sample_data:true,scope:{requested_block_id:block_id||null,returned_block_ids:bs.map(b=>b.id),block_count:bs.length,totals_scope:'campus',authorized_student_id:ctx.student_id||null,authorized_student_block_id:ownBlock||null}};
-  if(['all','capacity'].includes(section)) {result.totals=cap.totals;result.blocks=bs;result.hostels=cap.hostels;result.thresholds=cap.thresholds;}
+  if(['all','capacity'].includes(section)) {result.totals=cap.totals;result.blocks=bs;result.hostels=ctx.role==='admin'?cap.hostels:cap.hostels.filter(h=>h.id===bs[0]?.hostel_id);result.thresholds=cap.thresholds;}
   if(['all','facilities'].includes(section)) result.facilities=observations(db,block_id).filter(o=>!['cctv','guards','entry_checks'].includes(o.kind));
   if(['all','safety'].includes(section)) result.safety=bs.map(b=>({block_id:b.id,block_name:b.name,...safetyFor(db,b.id)}));
   if(['all','wardens'].includes(section)) result.wardens=bs.flatMap(b=>b.wardens);
@@ -117,12 +122,18 @@ export function feedbackTrend(db,block_id,category='food') {
 }
 export function issueAnalysis(db,ctx,{block_id,category}={}) {
   if(block_id&&!db.prepare('SELECT id FROM blocks WHERE id=?').get(block_id)) throw new AppError('NOT_FOUND','Block not found.',404);
+  const ownRoom=ctx.student_id?db.prepare('SELECT a.room_id,r.block_id FROM allocations a JOIN rooms r ON r.id=a.room_id WHERE a.student_id=? AND a.ended_at IS NULL').get(ctx.student_id):null;
+  if(ctx.role!=='admin') {
+    if(!ownRoom&&block_id) throw new AppError('NO_ALLOCATION','No current room is recorded for this student.');
+    if(block_id&&block_id!==ownRoom.block_id) throw new AppError('FORBIDDEN','You can only view incident details for your current block.',403);
+    block_id=ownRoom?.block_id||'__no_current_block__';
+  }
   const campusRows=complaintRows(db).filter(c=>c.status!=='resolved');
   let rows=campusRows.filter(c=>(!block_id||c.block_id===block_id)&&(!category||c.category===category));
   const totals={open:rows.length,critical:rows.filter(c=>c.severity===4).length,high:rows.filter(c=>c.severity===3).length,overdue:rows.filter(c=>c.overdue).length};
   if(ctx.role!=='admin') rows=rows.map(c=>c.student_id===ctx.student_id?c:{id:c.id,category:c.category,block_id:c.block_id,band:c.band,priority_score:c.priority_score,waiting_hours:c.waiting_hours,status:c.status,affected_count:c.affected_count,description:'Other resident’s report — personal details withheld'});
-  const ownRoom=ctx.student_id?db.prepare('SELECT a.room_id,r.block_id FROM allocations a JOIN rooms r ON r.id=a.room_id WHERE a.student_id=? AND a.ended_at IS NULL').get(ctx.student_id):null;
-  const campus_urgency={critical:campusRows.filter(c=>c.severity===4).length,high:campusRows.filter(c=>c.severity===3).length,highest_priority:campusRows.filter(c=>c.severity>=3).slice(0,5).map(c=>({id:c.id,category:c.category,block_id:c.block_id,band:c.band,priority_score:c.priority_score,waiting_hours:c.waiting_hours,reported_in_authorized_room:ownRoom?c.room_id===ownRoom.room_id:null}))};
+  const campusUrgent=campusRows.filter(c=>c.severity>=3),visibleUrgent=ctx.role==='admin'?campusUrgent:campusUrgent.filter(c=>c.block_id===ownRoom?.block_id);
+  const campus_urgency={critical:campusRows.filter(c=>c.severity===4).length,high:campusRows.filter(c=>c.severity===3).length,highest_priority:visibleUrgent.slice(0,5).map(c=>({id:c.id,category:c.category,block_id:c.block_id,band:c.band,priority_score:c.priority_score,waiting_hours:c.waiting_hours,reported_in_authorized_room:ownRoom?c.room_id===ownRoom.room_id:null}))};
   const ownReports=ownRoom?campusRows.filter(c=>c.room_id===ownRoom.room_id&&c.severity>=3):[];
   campus_urgency.authorized_room_urgency=ownRoom?{room_id:ownRoom.room_id,critical:ownReports.filter(c=>c.severity===4).length,high:ownReports.filter(c=>c.severity===3).length,reports:ownReports.map(c=>({complaint_id:c.id,category:c.category,band:c.band,priority_score:c.priority_score}))}:null;
   const notification_summary=ctx.student_id?db.prepare('SELECT channel,status,COUNT(*) count FROM notifications WHERE student_id=? GROUP BY channel,status').all(ctx.student_id):null;
@@ -218,10 +229,11 @@ export function proposeAction(db,ctx,input) {
     sid=studentId(db,ctx,input.student_id);
     const {departure,return_date}=input;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(departure||'')||!/^\d{4}-\d{2}-\d{2}$/.test(return_date||'')||!Number.isFinite(Date.parse(departure))||!Number.isFinite(Date.parse(return_date))||new Date(departure).toISOString().slice(0,10)!==departure||new Date(return_date).toISOString().slice(0,10)!==return_date||departure<now().slice(0,10)||return_date<departure||Date.parse(return_date)-Date.parse(departure)>days(30)) throw new AppError('INVALID_DATES','Use valid future departure/return dates, with a return within 30 days.');
-    payload={student_id:sid,departure,return_date,requires_guardian_ack:true,short_notice:Date.parse(departure)-Date.now()<days(1),summary:`Leave for ${sid}: ${departure} to ${return_date}. Warden approval and guardian acknowledgement required.`};
+    const parentAcknowledged=ctx.role==='parent';
+    payload={student_id:sid,departure,return_date,requires_guardian_ack:!parentAcknowledged,guardian_ack_recorded_by_parent:parentAcknowledged,short_notice:Date.parse(departure)-Date.now()<days(1),summary:`Leave for ${sid}: ${departure} to ${return_date}. ${parentAcknowledged?'Parent acknowledgement recorded; warden approval required.':'Warden approval and guardian acknowledgement required.'}`};
   } else throw new AppError('INVALID_ACTION','Unsupported action type.');
   return transaction(db,()=>{
-    if(kind==='leave') payload.leave_request_id=Number(db.prepare('INSERT INTO leave_requests(student_id,departure,return_date,reason,status,created_at) VALUES(?,?,?,?,?,?)').run(sid,payload.departure,payload.return_date,reason,'pending',now()).lastInsertRowid);
+    if(kind==='leave') payload.leave_request_id=Number(db.prepare('INSERT INTO leave_requests(student_id,departure,return_date,reason,status,guardian_ack,created_at) VALUES(?,?,?,?,?,?,?)').run(sid,payload.departure,payload.return_date,reason,'pending',payload.guardian_ack_recorded_by_parent?1:0,now()).lastInsertRowid);
     payload.expires_at=new Date(Date.now()+30*60000).toISOString();
     const id=Number(db.prepare('INSERT INTO proposals(kind,student_id,created_by,reason,payload,status,created_at) VALUES(?,?,?,?,?,?,?)').run(kind,sid,ctx.id,reason,JSON.stringify(payload),'pending',now()).lastInsertRowid);
     event(db,'proposal_created',ctx.id,`${kind} proposal #${id} awaits administrator approval.`,{proposal_id:id,student_id:sid});
@@ -267,11 +279,11 @@ export function executeProposal(db,ctx,id,{approve=true,guardian_ack=false}={}) 
       if(p.kind==='maintenance') result.maintenance_id=Number(db.prepare('INSERT INTO maintenance(complaint_id,block_id,description,created_at) VALUES(?,?,?,?)').run(c.id,payload.block_id,p.reason,now()).lastInsertRowid);
       notice(db,c.student_id,p.kind==='maintenance'?'Maintenance requested':'Complaint escalated',`Complaint #${c.id} has been ${p.kind==='maintenance'?'referred for maintenance':'escalated to the warden'}. This does not mean the issue has been repaired.`,`proposal:${id}`);
     } else if(p.kind==='leave') {
-      if(!guardian_ack) throw new AppError('ACK_REQUIRED','Record guardian acknowledgement before approving leave.');
+      if(payload.requires_guardian_ack&&!guardian_ack) throw new AppError('ACK_REQUIRED','Record guardian acknowledgement before approving leave.');
       const overlap=db.prepare("SELECT id FROM leave_requests WHERE student_id=? AND status='approved' AND departure<=? AND return_date>=?").get(p.student_id,payload.return_date,payload.departure);
       if(overlap) throw new AppError('CONFLICT','This overlaps an approved leave request.',409);
       db.prepare("UPDATE leave_requests SET status='approved',guardian_ack=1 WHERE id=?").run(payload.leave_request_id);
-      notice(db,p.student_id,'Leave approved',`Leave approved from ${payload.departure} to ${payload.return_date}; guardian acknowledgement recorded by the administrator.`,`proposal:${id}`);
+      notice(db,p.student_id,'Leave approved',`Leave approved from ${payload.departure} to ${payload.return_date}; ${payload.guardian_ack_recorded_by_parent?'parent acknowledgement was recorded with the request':'guardian acknowledgement was recorded by the administrator'}.`,`proposal:${id}`);
       result.leave_request_id=payload.leave_request_id;
     }
     db.prepare("UPDATE proposals SET status='executed',executed_at=?,result=? WHERE id=?").run(now(),JSON.stringify(result),id);
@@ -357,8 +369,14 @@ export function monitor(db) {
 }
 export function dashboard(db,ctx) {
   const cap=capacity(db),issues=issueAnalysis(db,ctx),own=ctx.student_id?studentContext(db,ctx):null;
+  const service_complaints=complaintRows(db).filter(c=>ctx.role==='admin'||c.block_id===own?.room?.block_id).map(c=>({id:c.id,room_id:c.room_id,block_id:c.block_id,category:c.category,description:ctx.role==='admin'||c.student_id===ctx.student_id?c.description:'Details hidden to protect another resident’s privacy.',severity:c.severity,status:c.status,created_at:c.created_at,affected_count:c.affected_count,reported_by_linked_student:c.student_id===ctx.student_id}));
+  if(ctx.role!=='admin') {
+    const ownBlock=own?.room?.block_id;
+    cap.blocks=cap.blocks.filter(b=>b.id===ownBlock);
+    cap.blocks=cap.blocks.map(b=>({...b,wardens:b.wardens.filter(w=>w.block_id===ownBlock)}));
+  }
   const allFindings=db.prepare("SELECT * FROM findings WHERE active=1 ORDER BY CASE severity WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END,last_changed DESC").all().map(f=>({...f,details:JSON.parse(f.details)}));
   const notifications=db.prepare('SELECT * FROM notifications'+(ctx.role==='admin'?'':' WHERE student_id=?')+' ORDER BY id DESC LIMIT 40').all(...(ctx.role==='admin'?[]:[ctx.student_id]));
   const events=ctx.role==='admin'?db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT 30').all().map(e=>({...e,data:JSON.parse(e.data)})):db.prepare('SELECT id,title summary,created_at,channel kind FROM notifications WHERE student_id=? ORDER BY id DESC LIMIT 20').all(ctx.student_id);
-  return {persona:ctx,capacity:cap,issues,facilities:observations(db).filter(o=>!['cctv','guards','entry_checks'].includes(o.kind)),safety:cap.blocks.map(b=>({block_id:b.id,block_name:b.name,...safetyFor(db,b.id)})),findings:ctx.role==='admin'?allFindings:allFindings.filter(f=>!f.block_id||f.block_id===own?.room?.block_id),student:own,payments:own?paymentSummary(db,ctx):null,proposals:proposalsFor(db,ctx),notifications,events,settings:settings(db),policies:db.prepare('SELECT id,document,version,section,source FROM policy_chunks').all(),as_of:now()};
+  return {persona:ctx,capacity:cap,issues,service_complaints,facilities:observations(db,ctx.role==='admin'?undefined:own?.room?.block_id).filter(o=>!['cctv','guards','entry_checks'].includes(o.kind)),safety:cap.blocks.map(b=>({block_id:b.id,block_name:b.name,...safetyFor(db,b.id)})),findings:ctx.role==='admin'?allFindings:allFindings.filter(f=>!f.block_id||f.block_id===own?.room?.block_id),student:own,payments:own?paymentSummary(db,ctx):null,proposals:proposalsFor(db,ctx),notifications,events,settings:settings(db),policies:db.prepare('SELECT id,document,version,section,source FROM policy_chunks').all(),as_of:now()};
 }

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Local hostel intelligence agent with real tools, SQLite and policy retrieval",
+  "description": "Tool-using AI agent demonstrated with fictional hostel operations data",
   "engines": { "node": ">=24.15" },
   "scripts": {
     "start": "node server.mjs",

@@ -1,32 +1,19 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Haven hostel intelligence: current capacity, evidence-backed decisions and approved actions.">
-  <title>Haven — Hostel Intelligence</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ee">
+  <title>Haven · Hostel platform</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/portal.css">
+  <script src="/portal.js" defer></script>
 </head>
 <body>
-  <div id="app" class="shell">
-    <nav class="rail" aria-label="Main navigation">
-      <a class="brand" href="/" aria-label="Haven home"><span class="brand-mark">h<span>·</span></span><span>haven<span class="brand-sub">INTELLIGENCE</span></span></a>
-      <div class="workspace-label">CAMPUS WORKSPACE</div>
-      <div id="nav"></div>
-      <div class="rail-bottom"><div class="demo-icon">◈</div><div><strong>Competition workspace</strong><p>Fictional campus.<br>Real application records.</p></div></div>
-    </nav>
-    <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <strong>Haven Campus</strong></div><div class="top-actions"><span class="live-pill"><i></i> Live application</span><button id="assistant-toggle" class="icon-button" aria-label="Toggle assistant"></button><label class="profile-label"><span class="sr-only">Demonstration profile</span><select id="profile-select" aria-label="Demonstration profile"></select></label><div id="avatar" class="avatar">AM</div></div></header>
-    <main id="main" tabindex="-1"><div class="loading-surface"><div class="spinner"></div><p>Reading campus records…</p></div></main>
-    <aside id="assistant" class="assistant" aria-label="AI assistant">
-      <div class="assistant-top"><div class="assistant-mark">✦</div><div><h2>Haven Assistant</h2><p>Investigate · compare · act</p></div><button class="icon-button" id="clear-chat" aria-label="Start a fresh enquiry" title="New enquiry">↻</button></div>
-      <div class="assistant-context" id="assistant-context">Connecting to your workspace</div>
-      <div id="messages" class="messages" aria-live="polite"><div class="assistant-welcome"><span class="welcome-mark">✦</span><h3>A clearer next step.</h3><p>Ask about a resident, investigate an issue, or prepare an action using current records.</p><div id="quick-prompts"></div></div></div>
-      <div id="agent-status" class="agent-status" hidden></div>
-      <form id="chat-form" class="chat-composer"><label for="chat-input" class="sr-only">Ask the hostel agent</label><textarea id="chat-input" rows="2" maxlength="2000" placeholder="Ask about rooms, fees, safety…"></textarea><div><span>Tools & evidence included</span><button id="send-chat" type="submit" aria-label="Send enquiry">↑</button></div></form>
-      <p class="assistant-foot">AI can make mistakes. Review evidence before approving actions.</p>
-    </aside>
+  <div id="app" aria-live="polite">
+    <header class="topbar"><a class="brand" href="/" aria-label="Haven home"><span class="brand-mark">H</span><span>haven</span></a><span class="topnote">A clearer way to manage hostel life</span></header>
+    <main id="main" class="main-shell"><div class="loading">Preparing your workspace…</div></main>
+    <footer><span>Haven Hostel Platform</span><span>One place for students and hostel teams</span></footer>
   </div>
-  <dialog id="modal"><div class="modal-head"><h2 id="modal-title"></h2><button class="icon-button" id="modal-close" aria-label="Close dialog">×</button></div><div id="modal-content"></div></dialog>
-  <div id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="/app.js"></script>
 </body>
 </html>

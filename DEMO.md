@@ -1,4 +1,6 @@
-# A three-minute Haven demonstration
+# A three-minute Haven AI agent demonstration
+
+Present Haven as a tool-using AI agent. The hostel records, policy handbook and dashboard are the agent’s fictional test environment and evidence console; Haven is not a hostel management system and is not connected to a real campus.
 
 ## Before the judges arrive
 
@@ -50,7 +52,7 @@ Say: **“Approval rechecks the database and commits the whole valid batch toget
 
 ## 2:25–3:00 · Show another capability and the policy source
 
-Switch to Parent Priya Sharma and ask one focused question:
+Switch to parent Harsh and ask one focused question:
 
 > How much hostel and mess payment is still due for my child this semester?
 
@@ -62,7 +64,7 @@ Close with: **“One agent, current records, transparent calculations and an act
 
 ## All ten mandatory questions
 
-Use Parent Priya Sharma for these; the session already identifies her linked child, S001.
+Use parent Harsh for these; the session already identifies her linked child, S001.
 
 1. How much do I need to pay for my child's hostel and mess this semester, and are there any upcoming payments?
 2. Are rooms available right now, how many beds are vacant, and which hostel would be the best option for my child?

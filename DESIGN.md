@@ -4,8 +4,8 @@ Status: architecture reviewed before application implementation. Local competiti
 
 ## Phase 1 — complete problem analysis
 
-1. Core problem: changing hostel conditions require consistent, explainable allocation, complaint and disruption decisions from current evidence.
-2. Users: parent, student and hostel administrator, using one underlying system.
+1. Core problem: an AI agent needs approved tools and current evidence to answer hostel operations questions and prepare explainable recommendations.
+2. Users: people evaluating or operating the agent through fictional parent, student and administrator demo personas.
 3. Goals: parents understand their child's finances, accommodation and issues; students request help and accommodation; administrators prioritize incidents and allocate usable beds fairly.
 4. Inputs: authenticated demo persona, natural-language enquiry, student profiles/preferences, recorded charges/payments, room allocations, complaints, feedback, observations, policy documents and explicit simulation events.
 5. Outputs: calculated facts with timestamps, eligible alternatives and exclusions, priorities, policy excerpts with sources, action proposals, approved database changes and in-app notifications.

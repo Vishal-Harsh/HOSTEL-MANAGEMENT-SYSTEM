@@ -39,14 +39,60 @@ CREATE TABLE IF NOT EXISTS findings(key TEXT PRIMARY KEY, severity TEXT NOT NULL
 CREATE TABLE IF NOT EXISTS agent_runs(id TEXT PRIMARY KEY, persona_id TEXT NOT NULL REFERENCES personas(id), prompt TEXT NOT NULL, status TEXT NOT NULL, answer TEXT, trace TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS policy_chunks(id INTEGER PRIMARY KEY, document TEXT NOT NULL, version TEXT NOT NULL, section TEXT NOT NULL, content TEXT NOT NULL, source TEXT NOT NULL);
 CREATE VIRTUAL TABLE IF NOT EXISTS policy_fts USING fts5(section,content,content='policy_chunks',content_rowid='id');
+CREATE TABLE IF NOT EXISTS portal_tenants(id TEXT PRIMARY KEY, name TEXT NOT NULL, join_code TEXT NOT NULL UNIQUE, kind TEXT NOT NULL CHECK(kind IN('independent','college_hostel')), status TEXT NOT NULL DEFAULT 'active' CHECK(status IN('active','suspended')), currency TEXT NOT NULL DEFAULT 'INR', created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS portal_accounts(id TEXT PRIMARY KEY, full_name TEXT NOT NULL, phone TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS portal_students(id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES portal_tenants(id), student_code TEXT NOT NULL, full_name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', room_label TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'active' CHECK(status IN('active','inactive')), created_at TEXT NOT NULL, UNIQUE(tenant_id,student_code));
+CREATE TABLE IF NOT EXISTS portal_memberships(id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES portal_tenants(id), account_id TEXT NOT NULL REFERENCES portal_accounts(id), role TEXT NOT NULL CHECK(role IN('admin','student')), student_record_id TEXT REFERENCES portal_students(id), status TEXT NOT NULL DEFAULT 'active' CHECK(status IN('pending','active','suspended')), created_at TEXT NOT NULL, UNIQUE(tenant_id,account_id), CHECK((role='student' AND student_record_id IS NOT NULL) OR (role='admin' AND student_record_id IS NULL)));
+CREATE TABLE IF NOT EXISTS portal_otp_challenges(id TEXT PRIMARY KEY, phone TEXT NOT NULL, purpose TEXT NOT NULL CHECK(purpose IN('admin_register','student_join','login')), payload TEXT NOT NULL, otp_hash TEXT, expires_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, consumed_at TEXT, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_portal_otp_phone ON portal_otp_challenges(phone,purpose,created_at);
+CREATE TABLE IF NOT EXISTS portal_sessions(token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES portal_accounts(id), tenant_id TEXT NOT NULL REFERENCES portal_tenants(id), membership_id TEXT NOT NULL REFERENCES portal_memberships(id), csrf TEXT NOT NULL, expires_at TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_portal_sessions_expiry ON portal_sessions(expires_at);
+CREATE TABLE IF NOT EXISTS portal_support(id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES portal_tenants(id), student_id TEXT NOT NULL REFERENCES portal_students(id), subject TEXT NOT NULL, description TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open' CHECK(status IN('open','in_progress','resolved')), resolution TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_portal_support_tenant ON portal_support(tenant_id,updated_at);
+CREATE TABLE IF NOT EXISTS portal_admissions(
+  id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES portal_tenants(id), full_name TEXT NOT NULL,
+  phone TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending'
+  CHECK(status IN('pending','approved','declined')), student_id TEXT REFERENCES portal_students(id), created_at TEXT NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_portal_admissions_pending ON portal_admissions(tenant_id,phone) WHERE status='pending';
+CREATE TABLE IF NOT EXISTS portal_attendance(
+  tenant_id TEXT NOT NULL REFERENCES portal_tenants(id), student_id TEXT NOT NULL REFERENCES portal_students(id),
+  day TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN('present','absent','on_leave')),
+  recorded_by TEXT NOT NULL REFERENCES portal_accounts(id), updated_at TEXT NOT NULL, PRIMARY KEY(tenant_id,student_id,day));
+CREATE TABLE IF NOT EXISTS portal_facilities(
+  id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES portal_tenants(id), name TEXT NOT NULL,
+  status TEXT NOT NULL CHECK(status IN('available','limited','unavailable')), note TEXT NOT NULL,
+  checked_at TEXT NOT NULL, UNIQUE(tenant_id,name COLLATE NOCASE));
+CREATE TABLE IF NOT EXISTS portal_fees(
+  id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES portal_tenants(id), student_id TEXT NOT NULL REFERENCES portal_students(id),
+  title TEXT NOT NULL, amount_paise INTEGER NOT NULL CHECK(amount_paise>0), due_on TEXT NOT NULL,
+  receipt_ref TEXT, paid_at TEXT, created_at TEXT NOT NULL, UNIQUE(tenant_id,receipt_ref));
+CREATE TABLE IF NOT EXISTS portal_upi_checkouts(
+  id TEXT PRIMARY KEY, fee_id TEXT NOT NULL REFERENCES portal_fees(id), tenant_id TEXT NOT NULL REFERENCES portal_tenants(id),
+  merchant_id TEXT NOT NULL, provider_qr_id TEXT UNIQUE, image_url TEXT, amount_paise INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK(status IN('creating','active','closed','credited')),
+  payment_id TEXT UNIQUE, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_portal_upi_in_progress ON portal_upi_checkouts(fee_id) WHERE status IN('creating','active');
 `;
 
-export function createDatabase(filename = path.join(ROOT, 'data', 'haven.sqlite')) {
+export function createDatabase(filename = path.join(ROOT, 'data', 'haven.sqlite'), { demo = true } = {}) {
   if (filename !== ':memory:') fs.mkdirSync(path.dirname(filename), { recursive: true });
   const db = new DatabaseSync(filename);
   db.exec('PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL;');
   db.exec(SCHEMA);
+  if (!demo) return db;
   if (!db.prepare('SELECT COUNT(*) n FROM hostels').get().n) seed(db);
+  const parentLeaveProposals=db.prepare(`SELECT p.id,p.payload FROM proposals p JOIN personas u ON u.id=p.created_by WHERE p.kind='leave' AND p.status='pending' AND u.role='parent'`).all();
+  for(const proposal of parentLeaveProposals) {
+    try {
+      const payload=JSON.parse(proposal.payload);
+      if(!payload.leave_request_id) continue;
+      db.prepare('UPDATE leave_requests SET guardian_ack=1 WHERE id=? AND student_id=?').run(payload.leave_request_id,payload.student_id);
+      payload.requires_guardian_ack=false;
+      payload.guardian_ack_recorded_by_parent=true;
+      payload.summary=`Leave for ${payload.student_id}: ${payload.departure} to ${payload.return_date}. Parent acknowledgement recorded; warden approval required.`;
+      db.prepare('UPDATE proposals SET payload=? WHERE id=?').run(JSON.stringify(payload),proposal.id);
+    } catch { /* Ignore malformed legacy proposal data rather than blocking app startup. */ }
+  }
   return db;
 }
 export function transaction(db, fn) {
@@ -79,7 +125,7 @@ export function seed(db) {
     const ago = (days, hours = 0) => new Date(Date.now() - days*86400000 - hours*3600000).toISOString();
     const later = days => new Date(Date.now()+days*86400000).toISOString().slice(0,10);
     let serial = 0;
-    const firstNames = ['Kiran','Arjun','Dev','Rohan','Ishan','Aarav','Kabir','Neel','Vihaan','Aditya','Samar','Krish'];
+    const firstNames = ['Nikhil','Arjun','Dev','Rohan','Ishan','Aarav','Kabir','Neel','Vihaan','Aditya','Samar','Krish'];
     const femaleNames = ['Ananya','Meera','Riya','Isha','Diya','Tara','Nisha','Aditi','Sana','Maya','Kavya','Sia'];
     const surnames = ['Sharma','Rao','Patel','Nair','Singh','Das','Shah','Iyer'];
     for (const [block, counts] of Object.entries(occupancy)) {
@@ -92,7 +138,7 @@ export function seed(db) {
           const n = serial++;
           const sid = `S${String(serial).padStart(3,'0')}`;
           const female = block==='C' || (block==='D' && j===0 && i>1);
-          const name = serial===1 ? 'Kiran Sharma' : `${(female?femaleNames:firstNames)[n%12]} ${surnames[Math.floor(n/12)%8]}`;
+          const name = serial===1 ? 'Demo Student' : `${(female?femaleNames:firstNames)[n%12]} ${surnames[Math.floor(n/12)%8]}`;
           db.prepare('INSERT INTO students VALUES(?,?,?,?,?,?,?,?,?,?)').run(sid,name,female?'female':'male',serial===1?1:0,24000*100,serial===1?'H3':block==='C'?'H2':'H1','Shared · 4 beds',serial===1?0:i%2,1,ago(30+n/100));
           db.prepare('INSERT INTO allocations(student_id,room_id,created_at) VALUES(?,?,?)').run(sid,rid,ago(25));
           for (const [category,amount,due,paid] of [['Hostel',fee,later(-3),Math.floor(fee*.6)],['Mess',1200000,later(7),600000]]) {
@@ -102,7 +148,7 @@ export function seed(db) {
         }
       }
     }
-    for (const row of [['admin','Aditi Menon','admin',null],['parent','Priya Sharma','parent','S001'],['student','Kiran Sharma','student','S001'],['parent2','Guardian of S002','parent','S002']]) db.prepare('INSERT INTO personas VALUES(?,?,?,?)').run(...row);
+    for (const row of [['admin','Aditi Menon','admin',null],['parent','Harsh','parent','S001'],['student','Demo Student','student','S001'],['parent2','Guardian of S002','parent','S002']]) db.prepare('INSERT INTO personas VALUES(?,?,?,?)').run(...row);
     for (const [id,block,name,duty] of [['W1','A','Dr. Meera Rao',1],['W2','B','Prof. Vikram Nair',1],['W3','C','Dr. Kavya Iyer',1],['W4','D','Ms. Tara Sen',1],['W5','B','Mr. Dev Kapoor',0]]) db.prepare('INSERT INTO wardens VALUES(?,?,?,?,?,?)').run(id,block,name,`Demo extension 20${id.slice(1)}`,`${id.toLowerCase()}@haven.example`,duty);
     for (const block of ['A','B','C','D']) for (const kind of ['wifi','water','electricity','laundry','study_room','cctv','guards','entry_checks']) {
       const degraded = (block==='B' && kind==='wifi') || (block==='A' && kind==='laundry');
